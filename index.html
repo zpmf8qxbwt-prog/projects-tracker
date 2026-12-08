@@ -143,7 +143,7 @@ function cycle(pid,tid){
   save(pid,function(e){ if(e){t.s=old; render(); alert(e.message||'Не удалось сохранить'); hap('error')} else hap(t.s===2?'success':'select'); });
 }
 
-function field(label,node){ return [el('label',{text:label}),node]; }
+function field(label,node){ var f=document.createDocumentFragment(); f.append(el('label',{text:label}),node); return f; }
 
 function taskForm(){
   var p=projects[view.pid]; if(!p) return go({name:'home'});
