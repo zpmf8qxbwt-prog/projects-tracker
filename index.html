@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Проекты</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--tg-theme-secondary-bg-color,#f2f2f7);color:var(--tg-theme-text-color,#000);font:1rem/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+#app{max-width:640px;margin:0 auto;padding:calc(var(--tg-content-safe-area-inset-top,0px) + var(--tg-safe-area-inset-top,0px) + .5rem) 1rem calc(var(--tg-safe-area-inset-bottom,0px) + 5rem)}
+h1{font-size:1.75rem;margin:1rem .25rem .1rem}
+.sub{margin:0 .25rem 1rem;color:var(--tg-theme-hint-color,#8e8e93)}
+.sec{background:var(--tg-theme-bg-color,#fff);border-radius:.75rem;overflow:hidden;margin:0 0 .5rem}
+.hint{margin:0 .5rem 1rem;font-size:.8125rem;color:var(--tg-theme-hint-color,#8e8e93)}
+.h{margin:1rem .5rem .4rem;font-size:.8125rem;text-transform:uppercase;color:var(--tg-theme-hint-color,#8e8e93)}
+.row{display:flex;align-items:center;gap:.75rem;width:100%;min-height:3rem;padding:.6rem 1rem;border:0;border-bottom:1px solid var(--tg-theme-secondary-bg-color,#f2f2f7);background:none;color:inherit;font:inherit;text-align:left}
+.row:last-child{border-bottom:0}
+.row .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.row .v{color:var(--tg-theme-hint-color,#8e8e93);white-space:nowrap}
+.row.go::after{content:"›";color:var(--tg-theme-hint-color,#8e8e93);font-size:1.25rem}
+.acc{color:var(--tg-theme-link-color,#007aff)}
+.dot{flex:none;width:1.5rem;height:1.5rem;border-radius:50%;border:2px solid var(--tg-theme-hint-color,#8e8e93);background:none;padding:0;position:relative}
+.dot.s1{border-color:var(--tg-theme-button-color,#007aff);background:linear-gradient(90deg,var(--tg-theme-button-color,#007aff) 50%,transparent 50%)}
+.dot.s2{border-color:var(--tg-theme-button-color,#007aff);background:var(--tg-theme-button-color,#007aff)}
+.dot.s2::after{content:"";position:absolute;left:.42rem;top:.18rem;width:.35rem;height:.7rem;border:solid var(--tg-theme-button-text-color,#fff);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.done{text-decoration:line-through;color:var(--tg-theme-hint-color,#8e8e93)}
+.late{color:#ff3b30}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:0}
+.main small{color:var(--tg-theme-hint-color,#8e8e93)}
+.bar{height:.3rem;border-radius:.2rem;background:var(--tg-theme-bg-color,#fff);margin:0 .25rem 1rem;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--tg-theme-button-color,#007aff)}
+label{display:block;margin:.9rem .5rem .3rem;font-size:.8125rem;color:var(--tg-theme-hint-color,#8e8e93)}
+input,textarea{width:100%;border:0;border-radius:.75rem;padding:.8rem 1rem;font:inherit;background:var(--tg-theme-bg-color,#fff);color:var(--tg-theme-text-color,#000);outline:none}
+input:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--tg-theme-button-color,#007aff)}
+textarea{min-height:6rem;resize:vertical}
+.btn{display:block;width:100%;margin:1rem 0 0;padding:.85rem;border:0;border-radius:.75rem;font:inherit;background:var(--tg-theme-button-color,#007aff);color:var(--tg-theme-button-text-color,#fff)}
+.btn.del{background:var(--tg-theme-bg-color,#fff);color:#ff3b30}
+.err{color:#ff3b30;margin:.5rem .5rem 0;font-size:.875rem}
+@media (prefers-reduced-motion:no-preference){.dot{transition:background .12s}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function(){
+'use strict';
+var tg=window.Telegram&&window.Telegram.WebApp;
+var inTg=!!(tg&&tg.initData);
+var app=document.getElementById('app');
+var projects={}; // id -> {n,t:[{i,x,s,d,o}]}
+var view={name:'home'};
+var backFn=null,mainFn=null;
+
+// ---------- storage: Telegram CloudStorage, localStorage outside Telegram ----------
+var store={
+  keys:function(cb){ if(inTg) tg.CloudStorage.getKeys(function(e,k){cb(e,k||[])}); else { var k=[]; for(var i=0;i<localStorage.length;i++){var n=localStorage.key(i); if(n.indexOf('p_')===0)k.push(n)} cb(null,k)} },
+  get:function(keys,cb){ if(!keys.length) return cb(null,{}); if(inTg) tg.CloudStorage.getItems(keys,cb); else { var o={}; keys.forEach(function(k){o[k]=localStorage.getItem(k)||''}); cb(null,o)} },
+  set:function(k,v,cb){ if(inTg) tg.CloudStorage.setItem(k,v,function(e,ok){cb(e||(ok?null:new Error('save failed')))}); else { localStorage.setItem(k,v); cb(null)} },
+  del:function(k,cb){ if(inTg) tg.CloudStorage.removeItem(k,function(e){cb(e)}); else { localStorage.removeItem(k); cb(null)} }
+};
+function save(id,cb){
+  var s=JSON.stringify(projects[id]);
+  if(s.length>4000) return cb(new Error('Проект слишком большой, удалите старые задачи'));
+  store.set('p_'+id,s,cb);
+}
+
+// ---------- helpers ----------
+function el(tag,props){
+  var n=document.createElement(tag); props=props||{};
+  for(var k in props){ var v=props[k]; if(v==null||v===false) continue;
+    if(k==='class') n.className=v; else if(k==='text') n.textContent=v; else if(k==='value') n.value=v;
+    else if(k.indexOf('on')===0) n.addEventListener(k.slice(2),v); else n.setAttribute(k,v===true?'':String(v)); }
+  for(var i=2;i<arguments.length;i++){ var c=arguments[i]; if(c==null||c===false) continue; if(Array.isArray(c)) c.forEach(function(x){if(x) n.append(x)}); else n.append(c.nodeType?c:String(c)); }
+  return n;
+}
+function today(){ var d=new Date(); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function hap(k){ try{ if(k==='select') tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.notificationOccurred(k);}catch(e){} }
+function setBack(fn){ if(!tg||!tg.BackButton) return; if(backFn) tg.BackButton.offClick(backFn); backFn=fn; if(fn){tg.BackButton.onClick(fn);tg.BackButton.show()} else tg.BackButton.hide(); }
+function setMain(text,fn){ if(!tg||!tg.MainButton) return; if(mainFn) tg.MainButton.offClick(mainFn); mainFn=fn; if(fn){tg.MainButton.setText(text);tg.MainButton.onClick(fn);tg.MainButton.show()} else tg.MainButton.hide(); }
+function go(v){ view=v; render(); window.scrollTo(0,0); }
+function newId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+function sec(rows){ return el('div',{class:'sec'},rows); }
+function row(title,value,fn,cls){ return el('button',{class:'row '+(cls||''),type:'button',onclick:fn},el('span',{class:'t',text:title}),value?el('span',{class:'v',text:value}):null); }
+var LABEL=['К выполнению','В работе','Готово'];
+
+// ---------- views ----------
+function render(){
+  app.textContent='';
+  if(view.name==='home') home();
+  else if(view.name==='project') project();
+  else if(view.name==='task') taskForm();
+  else if(view.name==='pform') projectForm();
+  else if(view.name==='import') importForm();
+}
+
+function home(){
+  setBack(null); setMain('',null);
+  var ids=Object.keys(projects).sort(function(a,b){return projects[a].n.localeCompare(projects[b].n)});
+  var open=0; ids.forEach(function(i){projects[i].t.forEach(function(t){if(t.s!==2)open++})});
+  app.append(el('h1',{text:'Проекты'}),el('p',{class:'sub',text:ids.length?'Открытых задач: '+open:'Пока пусто'}));
+  var rows=[row('Новый проект',null,function(){go({name:'pform'})},'acc')];
+  ids.forEach(function(id){
+    var p=projects[id],d=p.t.filter(function(t){return t.s===2}).length;
+    var late=p.t.some(function(t){return t.s!==2&&t.d&&t.d<today()});
+    rows.push(row(p.n,(late?'! ':'')+(p.t.length?d+'/'+p.t.length:'пусто'),function(){hap('select');go({name:'project',id:id})},'go'));
+  });
+  app.append(sec(rows));
+}
+
+function project(){
+  var p=projects[view.id]; if(!p) return go({name:'home'});
+  setBack(function(){go({name:'home'})}); setMain('',null);
+  var d=p.t.filter(function(t){return t.s===2}).length;
+  app.append(el('h1',{text:p.n}),el('p',{class:'sub',text:p.t.length?'Готово '+d+' из '+p.t.length:'Задач пока нет'}));
+  if(p.t.length) app.append(el('div',{class:'bar'},el('span',{style:'width:'+Math.round(d/p.t.length*100)+'%'})));
+  app.append(sec([
+    row('Добавить задачу',null,function(){go({name:'task',pid:view.id})},'acc'),
+    row('Импорт списком',null,function(){go({name:'import',pid:view.id})},'acc'),
+    row('Изменить проект',null,function(){go({name:'pform',id:view.id})},'acc')
+  ]));
+  if(p.o) app.append(el('p',{class:'hint',text:p.o}));
+  [1,0,2].forEach(function(s){
+    var list=p.t.filter(function(t){return t.s===s}).sort(function(a,b){return String(a.d||'9999').localeCompare(String(b.d||'9999'))});
+    if(!list.length) return;
+    app.append(el('div',{class:'h',text:LABEL[s]}));
+    app.append(sec(list.map(function(t){
+      var late=t.s!==2&&t.d&&t.d<today();
+      return el('div',{class:'row'},
+        el('button',{class:'dot s'+t.s,type:'button','aria-label':LABEL[t.s]+'. Нажмите, чтобы сменить статус',onclick:function(){cycle(view.id,t.i)}}),
+        el('button',{class:'main',type:'button',onclick:function(){hap('select');go({name:'task',pid:view.id,tid:t.i})}},
+          el('span',{class:t.s===2?'done':'',text:t.x}),
+          t.d?el('small',{class:late?'late':'',text:t.d}):null));
+    })));
+  });
+  if(p.t.length) app.append(el('p',{class:'hint',text:'Нажмите на кружок, чтобы перевести задачу в следующий статус.'}));
+}
+
+function cycle(pid,tid){
+  var p=projects[pid],t=p.t.filter(function(x){return x.i===tid})[0]; if(!t) return;
+  var old=t.s; t.s=(t.s+1)%3; render();
+  save(pid,function(e){ if(e){t.s=old; render(); alert(e.message||'Не удалось сохранить'); hap('error')} else hap(t.s===2?'success':'select'); });
+}
+
+function field(label,node){ return [el('label',{text:label}),node]; }
+
+function taskForm(){
+  var p=projects[view.pid]; if(!p) return go({name:'home'});
+  var t=view.tid?p.t.filter(function(x){return x.i===view.tid})[0]:null;
+  setBack(function(){go({name:'project',id:view.pid})});
+  var x=el('textarea',{maxlength:300,rows:3,value:t?t.x:''}),
+      d=el('input',{type:'date',value:t&&t.d?t.d:''}),
+      o=el('textarea',{maxlength:600,value:t&&t.o?t.o:''}),
+      err=el('div',{class:'err'});
+  app.append(el('h1',{text:t?'Задача':'Новая задача'}),field('Задача',x),field('Срок (необязательно)',d),field('Заметка (необязательно)',o),err);
+  function done(e){ if(e){err.textContent=e.message||'Не удалось сохранить'; hap('error')} else {hap('success'); go({name:'project',id:view.pid})} }
+  function submit(){
+    var title=x.value.trim(); if(!title){err.textContent='Введите текст задачи';return}
+    if(t){t.x=title;t.d=d.value||'';t.o=o.value.trim()}
+    else p.t.push({i:newId(),x:title,s:0,d:d.value||'',o:o.value.trim()});
+    save(view.pid,done);
+  }
+  setMain('Сохранить',submit);
+  if(t) app.append(el('button',{class:'btn del',type:'button',onclick:function(){
+    p.t=p.t.filter(function(z){return z!==t}); save(view.pid,done);
+  },text:'Удалить задачу'}));
+  else x.focus();
+}
+
+function importForm(){
+  var p=projects[view.pid]; if(!p) return go({name:'home'});
+  setBack(function(){go({name:'project',id:view.pid})});
+  var x=el('textarea',{rows:10,placeholder:'Одна задача в строке'}),err=el('div',{class:'err'});
+  app.append(el('h1',{text:'Импорт'}),el('p',{class:'sub',text:'Вставьте список: каждая строка станет задачей. Номера в начале строки уберу.'}),x,err);
+  setMain('Добавить',function(){
+    var lines=x.value.split('\n').map(function(l){return l.replace(/^\s*(\d+[.)]|[-•*])\s*/,'').trim()}).filter(Boolean);
+    if(!lines.length){err.textContent='Список пуст';return}
+    lines.forEach(function(l){p.t.push({i:newId(),x:l.slice(0,300),s:0,d:'',o:''})});
+    save(view.pid,function(e){ if(e){err.textContent=e.message} else {hap('success');go({name:'project',id:view.pid})} });
+  });
+  x.focus();
+}
+
+function projectForm(){
+  var p=view.id?projects[view.id]:null;
+  setBack(function(){go(p?{name:'project',id:view.id}:{name:'home'})});
+  var n=el('input',{type:'text',maxlength:100,value:p?p.n:''}),o=el('textarea',{maxlength:500,value:p&&p.o?p.o:''}),err=el('div',{class:'err'});
+  app.append(el('h1',{text:p?'Проект':'Новый проект'}),field('Название',n),field('Заметка (необязательно)',o),err);
+  setMain('Сохранить',function(){
+    var name=n.value.trim(); if(!name){err.textContent='Введите название';return}
+    var id=view.id||newId();
+    if(!p) projects[id]={n:name,o:o.value.trim(),t:[]}; else {p.n=name;p.o=o.value.trim()}
+    save(id,function(e){ if(e){err.textContent=e.message||'Не удалось сохранить'} else {hap('success');go({name:'project',id:id})} });
+  });
+  if(p) app.append(el('button',{class:'btn del',type:'button',onclick:function(){
+    if(!confirm('Удалить проект и все его задачи?')) return;
+    store.del('p_'+view.id,function(e){ if(e){err.textContent='Не удалось удалить';return} delete projects[view.id]; go({name:'home'}); });
+  },text:'Удалить проект'}));
+  else n.focus();
+}
+
+// ---------- start ----------
+if(tg){ tg.ready(); tg.expand(); }
+app.append(el('p',{class:'sub',text:'Загрузка…'}));
+store.keys(function(e,keys){
+  if(e){ app.textContent=''; app.append(el('p',{class:'err',text:'Не удалось открыть хранилище. Откройте приложение из Telegram.'})); return; }
+  keys=keys.filter(function(k){return k.indexOf('p_')===0});
+  store.get(keys,function(e2,vals){
+    if(e2){ app.textContent=''; app.append(el('p',{class:'err',text:'Не удалось загрузить данные.'})); return; }
+    keys.forEach(function(k){ try{ var o=JSON.parse(vals[k]); if(o&&o.n) projects[k.slice(2)]={n:o.n,o:o.o||'',t:o.t||[]}; }catch(x){} });
+    render();
+  });
+});
+})();
+</script>
+</body>
+</html>
